@@ -586,9 +586,7 @@ impl App {
                     Direction::Pull => &[DialogPart::Copy],
                 };
                 let mut layout = DialogLayout::push(window, form.rows, options);
-                if form.direction == Direction::Pull {
-                    layout.place_choose(layout.branch);
-                }
+                layout.place_choose(layout.branch);
                 layout
             }
             _ if self.config.git_worktree_copy.is_empty() => {
@@ -1332,6 +1330,12 @@ impl App {
             }
             DialogPart::Change if connecting => self.pick(crate::app::Pick::KeyFile),
             DialogPart::Change if matches!(shown, Some(FormKind::Transfer(_))) => {
+                if self.is_push_dialog()
+                    && let Some(dialog) = &mut self.overlays.form_dialog
+                {
+                    dialog.focus = DialogPart::Branch;
+                    dialog.name.select_all();
+                }
                 self.open_branch_picker(crate::app::GitAnchor::FormBase);
             }
             DialogPart::Change => self.pick(crate::app::Pick::WorktreeFolder),

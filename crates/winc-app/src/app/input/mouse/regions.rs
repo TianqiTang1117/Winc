@@ -453,7 +453,9 @@ impl App {
             return true;
         }
 
-        self.set_focus(Focus::Picker);
+        if !self.picking_push_branch() {
+            self.set_focus(Focus::Picker);
+        }
 
         if let Some(index) = parts.row_at(y, self.overlays.picker.scroll)
             && index < self.overlays.picker.hits.len()

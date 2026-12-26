@@ -1006,7 +1006,7 @@ impl App {
             });
         }
         if self.overlays.form_dialog.is_some() {
-            let in_field = if self.picker_chooses_form_base() {
+            let in_field = if self.picker_chooses_form_base() && !self.picking_push_branch() {
                 crate::app::workspace::picker::picker_parts(self, self.layout.picker)
                     .bar
                     .contains(x, y)

@@ -277,6 +277,18 @@ impl App {
             && self.pointer.modifiers.control_key();
         if self.picker_chooses_form_base() {
             let left = button == MouseButton::Left && !control_click;
+            if left
+                && self.picking_push_branch()
+                && !self.layout.picker.contains(x, y)
+                && matches!(
+                    self.dialog_part_at(x, y),
+                    Some(winc_layout::DialogPart::Branch | winc_layout::DialogPart::Base)
+                )
+            {
+                self.close_picker();
+                self.click_form_dialog(x, y);
+                return;
+            }
             match self.target_at(x, y) {
                 Target::Scrollbar(bar, grab) if left => self.grab_scrollbar(bar, grab),
                 _ if left => _ = self.click_picker(x, y),

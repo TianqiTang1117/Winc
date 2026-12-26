@@ -1052,6 +1052,13 @@ pub(crate) fn picker_span(app: &App) -> f32 {
 pub(crate) fn picker_parts(app: &App, card: Rect) -> PickerParts {
     if app.overlays.picker.places().is_some() {
         PickerParts::places(card, app.overlays.picker.preview.1)
+    } else if app.picking_push_branch() {
+        PickerParts {
+            bar: Rect::default(),
+            actions: Rect::default(),
+            list: card.inset(0.0, winc_layout::MENU_PICKER_PAD),
+            footer: Rect::default(),
+        }
     } else if app.picker_is_git() {
         use crate::app::git::branch::picker::GIT_PICKER_ACTIONS;
         let actions = if app.picker_has_actions() {

@@ -200,7 +200,17 @@ impl App {
         }
         // 独立设置页上的表单优先接收按键，Esc 只取消当前操作。
         if self.overlays.form_dialog.is_some() {
-            if self.picker_chooses_form_base() {
+            // 回车选中候选后，按住键产生的重复事件不能继续确认推送。
+            if event.repeat
+                && event.logical_key == Key::Named(NamedKey::Enter)
+                && self.is_push_dialog()
+            {
+                return;
+            }
+            if self.picking_push_branch() && matches!(event.logical_key, Key::Named(NamedKey::Tab))
+            {
+                self.close_picker();
+            } else if self.picker_chooses_form_base() {
                 self.on_key_picker(event, &base, cmd);
                 return;
             }

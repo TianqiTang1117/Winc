@@ -58,7 +58,9 @@ pub(in crate::view) fn draw(app: &mut App, frame: &mut Frame<'_>) {
         RADIUS_POPUP,
         app.palette.popup_bg,
     );
-    draw_search(app, frame, parts.bar);
+    if parts.bar.h > 0.0 {
+        draw_search(app, frame, parts.bar);
+    }
 
     let mut hits = Vec::new();
     draw_actions(app, frame, &parts, &mut hits);
@@ -401,6 +403,56 @@ impl Line {
         };
         let at = (x, self.row);
         marked_label(frame, app, size, at, &shown, &marked, color, self.clip);
+    }
+
+    /// 推送目标保留完整的目录。窗口放不下时让命中部分尽量居中，未筛选时保留首尾。
+    fn draw_push_name(&self, app: &App, frame: &mut Frame<'_>, x: f32, name: &str) {
+        let hits = app.git_picker_matched(name);
+        if hits.is_empty() {
+            self.draw_name(app, frame, (x, self.right()), name, self.text);
+            return;
+        }
+        let room = (self.right() - x).max(0.0);
+        let clip = self
+            .clip
+            .intersect(Rect::new(x, self.row.y, room, self.row.h));
+        let font = Font::ui(app.fonts.ui);
+        let mut marks = Vec::new();
+        let offsets: Vec<_> = name
+            .char_indices()
+            .map(|(at, _)| at)
+            .chain([name.len()])
+            .collect();
+        let mut end = 0;
+        let mut width = 0.0;
+        // 相邻命中合成一块底色，按字符下标切分，按实际字宽绘制。
+        for run in hits.chunk_by(|a, b| *a + 1 == *b) {
+            let start = offsets[run[0]];
+            let stop = offsets[run[0] + run.len()];
+            width += frame.measure(font, &name[end..start]);
+            let w = frame.measure(font, &name[start..stop]);
+            marks.push(width..width + w);
+            width += w;
+            end = stop;
+        }
+        width += frame.measure(font, &name[end..]);
+        let center = (marks[0].start + marks[marks.len() - 1].end) / 2.0;
+        let left = x - (center - room / 2.0).clamp(0.0, (width - room).max(0.0));
+        let bg = if self.selected {
+            self.text.alpha(0.28)
+        } else {
+            app.palette.search_match
+        };
+        for mark in marks {
+            let rect = Rect::new(
+                left + mark.start - 1.0,
+                self.row.y + 4.0,
+                mark.end - mark.start + 2.0,
+                self.row.h - 8.0,
+            );
+            frame.rect_clipped(rect, 3.0, bg, clip);
+        }
+        ui_text(frame, app, left, self.row, name, self.text, clip);
     }
 
     /// 同 [`Line::draw_name`]，`dotted` 时名字后面有一个小圆点，表示有未提交的更改。
@@ -752,6 +804,16 @@ fn draw_branch_rows(
                 let (icon, text) = line.columns(depth);
                 icons::folder_small(frame, (icon, line.cy), line.dim, line.clip);
                 line.draw_name(app, frame, (text, line.right()), label, line.text);
+            }
+            BranchRow::Branch { label, .. } if app.picking_push_branch() => {
+                let (icon, text) = line.columns(0);
+                if checked == Some(true) {
+                    line.draw_check(frame, icon);
+                } else {
+                    let mark = crate::icons::RefMark::Remote;
+                    icons::ref_icon(frame, mark, (icon, line.cy), line.dim, line.clip);
+                }
+                line.draw_push_name(app, frame, text, label);
             }
             BranchRow::Branch {
                 index,

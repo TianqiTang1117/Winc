@@ -32,7 +32,10 @@ impl App {
         }
         // 浮层和焦点不分家：快捷键、点击把焦点挪到了其他位置（⌘F、⇧⌘F、⌃G、⌃Tab、点编辑区……）
         // 时面板、输入条跟着关掉。否则 Esc 和回车都到不了面板，面板会一直留在屏幕上。
-        if self.overlays.picker.open && self.focus != Focus::Picker {
+        if self.overlays.picker.open
+            && self.focus != Focus::Picker
+            && !(self.focus == Focus::Dialog && self.picking_push_branch())
+        {
             self.close_picker();
             return;
         }
