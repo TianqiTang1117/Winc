@@ -226,6 +226,7 @@ impl ConfigFile {
             ["lsp", "servers", _] | ["remote", "hosts", _] => Hint::Object.choices(),
             ["remote", "hosts", _, field] if hosts::FIELDS.contains(field) => match *field {
                 "forwardPorts" => Hint::Array.choices(),
+                "watch" => Hint::Bool.choices(),
                 "shell" | "serverDir" => Hint::String.choices(),
                 _ => Hint::Object.choices(),
             },

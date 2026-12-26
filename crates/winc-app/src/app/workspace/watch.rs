@@ -137,7 +137,38 @@ impl Default for TreeScans {
     }
 }
 
+/// 主机关闭目录监视时也不建立文件表，两者都需要在远端遍历整个目录。
+pub(super) fn enabled(config: &Config, dir: &Path) -> bool {
+    winc_backend::locate(dir).and_then(|at| config.host(at.target.as_str())?.watch) != Some(false)
+}
+
 impl App {
+    /// 主机设置改变时停止或恢复监视。工作区的附加目录与根目录在同一台主机上，单独打开的
+    /// 文档则可能在其他主机上。
+    pub(in crate::app) fn remote_watch_changed(&mut self, old: &Config) {
+        self.watch_document_dirs();
+        let Some(root) = self.editor.root() else {
+            return;
+        };
+        let watch = enabled(&self.config, root);
+        if watch == enabled(old, root) {
+            return;
+        }
+        if watch {
+            self.start_watcher(root.to_owned(), false);
+            self.watch_extra_folders();
+        } else {
+            self.disk.watcher = None;
+            self.disk.extra_watchers.clear();
+            self.overlays.picker.index.cancel();
+            self.overlays.picker.index = FileIndex::default();
+            self.forget_checked_links();
+        }
+        if self.overlays.picker.open {
+            self.picker_refresh();
+        }
+    }
+
     /// 开始监视已打开的目录；目录改变时改为监视新目录。
     ///
     /// 没有事件循环（测试中）时不监视，测试直接把变化传给 [`App::apply_changes`]。
@@ -197,6 +228,9 @@ impl App {
     ///
     /// 启动失败时没有监视，变化由 `check_disk` 在窗口重新获得焦点时检查。
     fn start_watcher(&mut self, folder: PathBuf, shallow: bool) {
+        if !enabled(&self.config, &folder) {
+            return;
+        }
         let Some(proxy) = self.link.proxy.clone() else {
             return;
         };
@@ -238,7 +272,7 @@ impl App {
             self.disk
                 .starting
                 .retain(|starting| *starting != (folder.clone(), shallow));
-            let Some(watcher) = watcher else {
+            let Some(watcher) = watcher.filter(|_| enabled(&self.config, &folder)) else {
                 continue;
             };
             let watched = |w: &Watcher| w.root() == folder;
@@ -396,7 +430,7 @@ impl App {
             let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) else {
                 continue;
             };
-            if !dirs.iter().any(|d| d == parent) {
+            if !dirs.iter().any(|d| d == parent) && enabled(&self.config, parent) {
                 dirs.push(parent.to_path_buf());
                 if dirs.len() >= MAX_DOC_WATCHERS {
                     break;

@@ -210,6 +210,7 @@ impl App {
             self.sync_ai_commit_visibility();
         }
         if old.remote_hosts != self.config.remote_hosts {
+            self.remote_watch_changed(&old);
             self.refresh_host_rows();
         }
         if old.system_proxy != self.config.system_proxy

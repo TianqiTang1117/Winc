@@ -252,7 +252,11 @@ impl App {
         if let Some(name) = url.strip_prefix(WIKI) {
             if self.index_deferred() {
                 self.prepare_index();
-                self.flash(t!("workspace-picker-indexing"));
+                self.flash(if self.index_deferred() {
+                    t!("workspace-picker-index-disabled")
+                } else {
+                    t!("workspace-picker-indexing")
+                });
                 return;
             }
             match self.wiki_target(name) {
